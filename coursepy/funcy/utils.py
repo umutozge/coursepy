@@ -1,94 +1,149 @@
-def proc_seq(n, seq, alive, update, init, debug=False):
-    """Process a sequence of items.
+"""Higher-order helpers for expressing loops as state transitions."""
 
-    n: seed
-    seq: function that produces the next item in the sequence
-    alive: function that tests whether to continue processing
-    update: function that updates the state
-    init: initial state
+from collections import namedtuple
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any
+
+
+def _show[S](x: S) -> S:
+    """Print ``x`` and return it unchanged."""
+    print(x)
+    return x
+
+
+def proc_seq[T, S](
+    n: T,
+    seq: Callable[[T], T],
+    alive: Callable[[T], bool],
+    update: Callable[[S, T], S],
+    init: S,
+    debug: bool = False,
+) -> S:
+    """Process a sequence of items, folding them into a store.
+
+    Args:
+        n: seed
+        seq: function that produces the next item in the sequence
+        alive: function that tests whether to continue processing
+        update: function that updates the store with the current item
+        init: initial store
+        debug: print the store and item at each step
+
+    >>> proc_seq(1, lambda n: n + 1, lambda n: n <= 4, lambda s, n: s + n, 0)
+    10
     """
     store = init
     while alive(n):
         store = update(store, n)
         n = seq(n)
         if debug:
-            print(store,n)
+            print(store, n)
     return store
 
-def proc(state, alive, update, debug=False, display=lambda x: print(x) or x):
-    """Process as succession of states.
 
-    state: initial state
-    alive: one-place function that tests whether state is alive
-    update: function that updates the state
+def proc[S](
+    state: S,
+    alive: Callable[[S], bool],
+    update: Callable[[S], S],
+    debug: bool = False,
+    display: Callable[[S], S] = _show,
+) -> S:
+    """Process a succession of states.
+
+    Args:
+        state: initial state
+        alive: one-place function that tests whether state is alive
+        update: function that updates the state
+        debug: show each new state via ``display``
+        display: how to show a state; must return the state unchanged
+
+    >>> proc(1, lambda n: n < 100, lambda n: n * 2)
+    128
     """
     if debug:
-        print("Starting process with:", state )
+        print("Starting process with:", state)
     while alive(state):
-        state = update(state) if not debug else display(update(state))
+        state = display(update(state)) if debug else update(state)
     return state
 
-def lproc(state, alive, update):
-    """A lazy version of proc that produces an iterator of states."""
-    done = False
-    _sentinel = object()
 
-    def f():
-        nonlocal state, done
-        if done:
-            return _sentinel
-        elif alive(state):
-            result = state
-            state = update(state)
-            return result
-        else:
-            done = True
-            return state
+def lproc[S](
+    state: S, alive: Callable[[S], bool], update: Callable[[S], S]
+) -> Iterator[S]:
+    """A lazy version of ``proc`` that produces an iterator of states.
 
-    return iter(f, _sentinel)
+    The final (no longer alive) state is included.
 
-def make_state(dict):
+    >>> list(lproc(1, lambda n: n < 10, lambda n: n * 2))
+    [1, 2, 4, 8, 16]
+    """
+    while alive(state):
+        yield state
+        state = update(state)
+    yield state
+
+
+def make_state(fields: Mapping[str, Any]) -> Any:  # noqa: ANN401
     """Create a namedtuple state object from a dictionary.
 
-    In:
-        dict: dictionary of state variables
-    Out:
+    Args:
+        fields: dictionary of state variables
+
+    Returns:
         namedtuple with fields from the dictionary keys
 
-    Example:
-        >>> state = make_state({'x': 1, 'y': 2})
-        >>> state.x
-        1
+    >>> state = make_state({"x": 1, "y": 2})
+    >>> state.x
+    1
     """
-    from collections import namedtuple
-    return namedtuple('State', dict.keys())(**dict)
+    return namedtuple("State", fields.keys())(**fields)  # pyright: ignore[reportUntypedNamedTuple]
 
-def make_generator(seq, init):
-    """Create a generator from a sequence function.
 
-    seq: function that produces the next item in the sequence
-    init: initial state
+def make_generator[S](seq: Callable[[S], S], init: S) -> Callable[[], S]:
+    """Create a generator function from a sequence function.
+
+    Each call returns the current item and advances to the next.
+
+    Args:
+        seq: function that produces the next item in the sequence
+        init: initial state
+
+    >>> g = make_generator(lambda n: n + 1, 0)
+    >>> g(), g(), g()
+    (0, 1, 2)
     """
 
-    def f():
+    def f() -> S:
         nonlocal init
-        init = seq((result := init))
+        init = seq(result := init)
         return result
+
     return f
 
-def tap(x, view=None, condition=lambda x:True):
-    """Debugging utility to print value based on condition.
 
-    x: value to potentially print
-    view: function to print the value
-    condition: function that determines whether to print
+def tap[T](
+    x: T,
+    view: Callable[[T], object] | None = None,
+    condition: Callable[[T], bool] = lambda _: True,
+) -> T:
+    """Debugging utility: show a value if ``condition`` holds, then return it.
+
+    Args:
+        x: value to potentially show
+        view: function to show the value (defaults to icecream's ``ic``,
+            or ``print`` if icecream is not installed)
+        condition: function that determines whether to show
+
+    >>> tap(3, view=print)
+    3
+    3
     """
-    try:
-        from icecream import ic
-    except ImportError:
-        def ic(x): print(x)
-
-    view = view or ic
+    if view is None:
+        try:
+            from icecream import ic  # pyright: ignore[reportMissingImports]  # noqa: PLC0415
+        except ImportError:
+            ic = print
+        view = ic
 
     if condition(x):
         view(x)

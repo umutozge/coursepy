@@ -1,25 +1,117 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
 
 [project]
 name = "coursepy"
-version = "0.1.0"
-description = "Course helper utilities"
+version = "0.2.0"
+description = "Course helper utilities, written in a functional style"
 readme = "README.md"
-requires-python = ">=3.10"
-authors = [
-  { name = "Umut Özge" }
-]
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "Umut Özge" }]
 dependencies = [
-  "numpy",
-  "pandas",
-  "matplotlib",
-  "scipy",
-  "scikit-learn",
-  "jupyterlab",
-  "nltk"
+  # Data: polars (immutable, expression-based dataframes) instead of pandas.
+  "polars>=1.0",
+  # Arrays: JAX (immutable arrays, pure functions, jit/grad/vmap) instead of numpy.
+  "jax>=0.4.30",
+  # Shape/dtype annotations for JAX arrays.
+  "jaxtyping>=0.2.36",
+  # Runtime type checking.
+  "beartype>=0.20",
+  # Backports of the newest typing features to Python 3.12+.
+  "typing-extensions>=4.13",
+  "matplotlib>=3.8",
+  "nltk>=3.9",
+  "jupyterlab>=4.0",
 ]
 
-[tool.setuptools.packages.find]
-where = ["."]
+[dependency-groups]
+dev = [
+  "ruff>=0.8",
+  "pyright>=1.1.390",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "hypothesis>=6.120",
+]
+
+[tool.uv.build-backend]
+module-root = ""
+
+# --------------------------------------------------------------------------
+# ruff: linter + formatter
+# --------------------------------------------------------------------------
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "E", "W",  # pycodestyle
+  "F",       # pyflakes
+  "I",       # isort
+  "N",       # pep8-naming
+  "UP",      # pyupgrade: use the newest syntax (PEP 695 generics, X | Y, ...)
+  "B",       # bugbear
+  "C4",      # comprehensions
+  "SIM",     # simplify
+  "RET",     # return statements
+  "PIE",
+  "PTH",     # pathlib over os.path
+  "PERF",
+  "FURB",    # refurb: modern idioms
+  "RUF",
+  "ANN",     # every function must be annotated
+  "D",       # docstrings
+  "PL",      # pylint subset
+  "PGH",     # no blanket `type: ignore`
+  "TC",      # typing-only imports
+  "FBT",     # no boolean positional traps
+  "ARG",     # unused arguments
+]
+ignore = [
+  "D105", "D107",           # magic methods / __init__ docstrings
+  "D203", "D213",           # conflict with D211 / D212
+  "PLR2004",                # magic numbers are fine in teaching code
+  "PLR0913", "PLR0917",     # too many args
+  "FBT001", "FBT002",       # boolean flags like `debug: bool = False` are fine here
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "PLR2004", "S101"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# --------------------------------------------------------------------------
+# pyright: static type checking
+# --------------------------------------------------------------------------
+[tool.pyright]
+include = ["coursepy", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+# nltk ships without type information; don't drown students in its Unknowns.
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+
+# --------------------------------------------------------------------------
+# pytest
+# --------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests", "coursepy"]
+addopts = [
+  "--doctest-modules",
+  "--strict-markers",
+  "--strict-config",
+  "-ra",
+]
+doctest_optionflags = ["NORMALIZE_WHITESPACE", "ELLIPSIS"]
+
+[tool.coverage.run]
+source = ["coursepy"]
+branch = true
