@@ -156,7 +156,7 @@ def first[T](items: Sequence[T]) -> T:
     """
     return items[0]
 
-def rest[T](items: Sequencee[T]) -> Sequence[T]:
+def rest[T](items: Sequence[T]) -> Sequence[T]:
     """Return all but the first item in a sequence.
 
     Args:
