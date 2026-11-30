@@ -1,15 +1,13 @@
 """Higher-order helpers for expressing loops as state transitions."""
 
 from collections import namedtuple
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
-
 
 def _show[S](x: S) -> S:
     """Print ``x`` and return it unchanged."""
     print(x)
     return x
-
 
 def proc_seq[T, S](
     n: T,
@@ -40,7 +38,6 @@ def proc_seq[T, S](
             print(store, n)
     return store
 
-
 def proc[S](
     state: S,
     alive: Callable[[S], bool],
@@ -66,7 +63,6 @@ def proc[S](
         state = display(update(state)) if debug else update(state)
     return state
 
-
 def lproc[S](
     state: S, alive: Callable[[S], bool], update: Callable[[S], S]
 ) -> Iterator[S]:
@@ -82,7 +78,6 @@ def lproc[S](
         state = update(state)
     yield state
 
-
 def make_state(fields: Mapping[str, Any]) -> Any:  # noqa: ANN401
     """Create a namedtuple state object from a dictionary.
 
@@ -97,7 +92,6 @@ def make_state(fields: Mapping[str, Any]) -> Any:  # noqa: ANN401
     1
     """
     return namedtuple("State", fields.keys())(**fields)  # pyright: ignore[reportUntypedNamedTuple]
-
 
 def make_generator[S](seq: Callable[[S], S], init: S) -> Callable[[], S]:
     """Create a generator function from a sequence function.
@@ -119,7 +113,6 @@ def make_generator[S](seq: Callable[[S], S], init: S) -> Callable[[], S]:
         return result
 
     return f
-
 
 def tap[T](
     x: T,
@@ -148,3 +141,31 @@ def tap[T](
     if condition(x):
         view(x)
     return x
+
+def first[T](items: Sequence[T]) -> T:
+    """Return the first item in a sequence.
+
+    Args:
+        items: sequence of items
+
+    Returns:
+        first item in the sequence
+
+    >>> first([1, 2, 3])
+    1
+    """
+    return items[0]
+
+def rest[T](items: Sequencee[T]) -> Sequence[T]:
+    """Return all but the first item in a sequence.
+
+    Args:
+        items: sequence of items
+
+    Returns:
+        all but the first item in the sequence
+
+    >>> rest([1, 2, 3])
+    [2, 3]
+    """
+    return items[1:]
